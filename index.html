@@ -453,10 +453,10 @@ const bar=document.createElement('div');bar.className='pick';
 bar.innerHTML='<button>Beranda</button><button>3D Studio</button><button>Skybox</button>';
 bar.style.gridTemplateColumns='repeat(3,1fr)';
 document.querySelector('.lp').before(bar);
-const pages=['','#3d','#skybox','#profil'],home=document.querySelector('.lp');
+const pages=['','#3d','#skybox','#profil','#ulasan'],home=document.querySelector('.lp');
 const extra=document.createElement('div');extra.className='lp';home.querySelectorAll('section.rv').forEach(x=>extra.appendChild(x));$('studio').before(extra);
 let last=-1;
-const render=()=>{const n=Math.max(0,pages.indexOf(location.hash));if(n===last)return;last=n;bar.style.display=n?'grid':'none';extra.style.display=n===1?'':'none';home.style.display=n?'none':'';$('studio').style.display=n===1?'':'none';$('sky').hidden=n!==2;if($('prof'))$('prof').hidden=n!==3;[...bar.children].forEach((b,i)=>b.setAttribute('aria-pressed',i===n));scrollTo({top:0,behavior:'instant'})};
+const render=()=>{const n=Math.max(0,pages.indexOf(location.hash));if(n===last)return;last=n;bar.style.display=n?'grid':'none';extra.style.display=n===1?'':'none';home.style.display=n?'none':'';$('studio').style.display=n===1?'':'none';$('sky').hidden=n!==2;if($('prof'))$('prof').hidden=n!==3;if($('ulasan'))$('ulasan').hidden=n!==4;[...bar.children].forEach((b,i)=>b.setAttribute('aria-pressed',i===n));scrollTo({top:0,behavior:'instant'})};
 const show=n=>{location.hash=pages[n];render()};
 [...bar.children].forEach((b,i)=>b.onclick=()=>show(i));
 document.addEventListener('click',e=>{if(e.target.closest('[data-go],#useLogo'))show(1)},true);
@@ -679,7 +679,7 @@ let acc=null;
 const api=async body=>{
   const r=await fetch('/api/roblox',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)});
   const d=await r.json().catch(()=>null);
-  if(!r.ok||!d)throw new Error(d?.error||'Server belum aktif. Pasang web beserta folder netlify lewat GitHub.');
+  if(!r.ok||!d)throw new Error(d?.error||`Gagal (kode ${r.status}). Ketuk Unggah lagi untuk melanjutkan.`);
   return d;
 };
 const card=()=>{const c=$('rcard');c.textContent='';if(!acc)return;const i=new Image(64,64);i.src=acc.avatar||'';i.alt='';i.style.borderRadius='50%';const t=document.createElement('div');t.textContent=`${acc.display} (@${acc.name}) · ID ${acc.id}`;c.append(i,t)};
@@ -704,12 +704,12 @@ up.onclick=async()=>{
   const ids=[];
   try{
     for(const f of figs){
-      const name=f.textContent.trim();log.value=`Mengunggah ${name} (${ids.length+1}/6)…`;
+      const name=f.textContent.trim();if(f.dataset.aid){ids.push([name,f.dataset.aid]);continue}log.value=`Mengunggah ${name} (${ids.length+1}/6)…`;
       let d=await api({action:'upload',key,userId:acc.id,name:'RKZ '+name,png:f.querySelector('canvas').toDataURL('image/png').split(',')[1]});
       const op=(d.path||'').split('/').pop();
       for(let t=0;t<30&&!d.done;t++){await new Promise(q=>setTimeout(q,2000));d=await api({action:'op',key,op})}
       if(!d.response?.assetId)throw new Error(d.error?.message||'ID belum keluar. Cek di Creator Dashboard.');
-      ids.push([name,d.response.assetId]);
+      f.dataset.aid=d.response.assetId;ids.push([name,d.response.assetId]);
     }
     log.value='-- Tempel di Command Bar Studio\nlocal s=Instance.new("Sky")\n'+ids.map(([n,i])=>`s.${n}="rbxassetid://${i}"`).join('\n')+'\ns.Parent=game.Lighting';
   }catch(e){log.value=e.message+'\nSudah terunggah: '+ids.map(x=>x.join('=')).join(', ')}
@@ -760,5 +760,42 @@ $('logout').onclick=()=>id.logout();
 })();
 </script>
 
+<div id="ulasan" hidden style="max-width:640px;margin:auto;padding:64px 12px 12px;display:grid;grid-template-columns:minmax(0,1fr);gap:12px">
+<h2 style="font:400 2rem 'New Rocker';margin:0">Apa Kata Mereka</h2>
+<div id="rvavg" style="font-size:1.4rem;font-weight:700">Memuat…</div>
+<div class="box"><div id="rvstars" style="display:grid;grid-template-columns:repeat(5,1fr);gap:6px"></div>
+<label>Komentar tentang web ini<textarea id="rvtext" rows="3" maxlength="300"></textarea></label>
+<button id="rvsend">Kirim ulasan</button><div id="rvmsg" role="status"></div></div>
+<div id="rvlist" style="display:grid;gap:10px"></div>
+<button class="back" onclick="location.hash=''">← Kembali ke Beranda</button>
+</div>
+<script>
+(()=>{
+let stars=0;
+const bs=[1,2,3,4,5].map(n=>{const b=document.createElement('button');b.textContent='☆';b.setAttribute('aria-label',n+' bintang');b.onclick=()=>{stars=n;bs.forEach((x,i)=>x.textContent=i<n?'★':'☆')};$('rvstars').appendChild(b);return b});
+async function load(){
+  try{
+    const r=await fetch('/api/reviews');if(!r.ok)throw 0;const list=await r.json();
+    $('rvavg').textContent=list.length?`★ ${(list.reduce((t,x)=>t+x.stars,0)/list.length).toFixed(1)} dari ${list.length} ulasan`:'Belum ada ulasan. Jadilah yang pertama.';
+    $('rvlist').textContent='';
+    list.slice(0,50).forEach(x=>{const d=document.createElement('div');d.className='box';for(const t of['★'.repeat(x.stars)+'☆'.repeat(5-x.stars),x.text,`${x.name} · ${new Date(x.at).toLocaleDateString('id-ID')}`]){const p=document.createElement('div');p.textContent=t;d.appendChild(p)}$('rvlist').appendChild(d)});
+  }catch(e){$('rvavg').textContent='Ulasan belum bisa dimuat.'}
+}
+$('rvsend').onclick=async()=>{
+  const u=window.netlifyIdentity?.currentUser();
+  if(!u){$('rvmsg').textContent='Masuk dulu untuk memberi ulasan.';window.netlifyIdentity?.open();return}
+  $('rvsend').disabled=true;$('rvmsg').textContent='Mengirim…';
+  try{
+    const r=await fetch('/api/reviews',{method:'POST',headers:{authorization:'Bearer '+await u.jwt(),'content-type':'application/json'},body:JSON.stringify({stars,text:$('rvtext').value})});
+    const d=await r.json().catch(()=>({}));
+    $('rvmsg').textContent=r.ok?'Terima kasih, ulasan tersimpan.':d.error||'Gagal mengirim.';if(r.ok)load();
+  }catch(e){$('rvmsg').textContent='Gagal mengirim.'}
+  $('rvsend').disabled=false;
+};
+const b=document.createElement('button');b.className='btn';b.textContent='Rating & Komentar';b.onclick=()=>{location.hash='#ulasan';load()};document.querySelector('.hero .fog').before(b);
+addEventListener('hashchange',()=>{if(location.hash==='#ulasan')load()});
+if(location.hash==='#ulasan'){$('ulasan').hidden=false;document.querySelector('.lp').style.display='none';load()}
+})();
+</script>
 </body>
 </html>
