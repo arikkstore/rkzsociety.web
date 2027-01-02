@@ -839,7 +839,7 @@ if(location.hash==='#ulasan'){$('ulasan').hidden=false;document.querySelector('.
 <div class="box"><label>Level Obfuscation<select id="oflevel">
 <option value="ringan">Ringan: enkripsi string + hapus komentar</option>
 <option value="sedang">Sedang: + rename variabel lokal</option>
-<option value="berat">Berat: + samarkan angka + kode sampah</option>
+<option value="berat">Berat: + samarkan angka</option>
 </select></label>
 <label>Nama kamu / brand (wajib diisi untuk proteksi)<input id="ofcredit" value="RKZ SOCIETY"></label>
 <div class="hint">Nama ini ikut jadi kunci enkripsi string. Kalau baris credit di hasil obfuscate diubah, string di dalamnya rusak.</div>
@@ -925,14 +925,10 @@ function obfuscate(src,level,credit){
       });
     }
     if(level==='berat'){
-      code=code.replace(/\b(\d+)\b(?!\s*\.\d)/g,(m,d)=>{
+      code=code.replace(/(?<!\.)\b(\d+)\b(?!\s*\.\d)/g,(m,d)=>{
         const v=parseInt(d,10);if(v<2||m.includes('.'))return m;
         const p=Math.floor(Math.random()*v);return `(${p}+${v-p})`;
       });
-      code=code.split('\n').map(line=>{
-        if(Math.random()<0.12&&/[\)\];]$|end\s*$/.test(line.trim()))return line+'\nif false then local _=0 end';
-        return line;
-      }).join('\n');
     }
     return code;
   }).join('');
